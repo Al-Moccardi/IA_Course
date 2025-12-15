@@ -1,4 +1,5 @@
 # Applicazione Enso Forecasting
+<<<<<<< HEAD
 
 - Attivazione Ambiente virtuale da terminale
 
@@ -21,3 +22,5 @@ seguire le istruzioni dalle slides per creare l'ambiente virtuale e scaricare le
 - Istruzioni per avviare applicazione in Streamlit (eseguire prima applicazione precedente)
 
 <!-- streamlit run stream_infer.py -->
+=======
+>>>>>>> 5e1d9b0bc9b84557b5ff6149269330e6f1c83449
