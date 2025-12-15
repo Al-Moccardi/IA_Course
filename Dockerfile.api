@@ -1,0 +1,35 @@
+FROM python:3.11-slim
+WORKDIR /app
+
+# NetCDF deps (often needed for xarray/netCDF4)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libnetcdf-dev libhdf5-dev gcc g++ \
+ && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY . .
+
+EXPOSE 8000
+CMD ["uvicorn","enso_streaming.api:app","--host","0.0.0.0","--port","8000"]
+
+
+# docker build -t aiberto/enso-backend-api:1.0 -f Dockerfile.api .
+
+# docker rm -f enso-streamer 2>$null
+
+# docker run -d --restart unless-stopped `
+#   --name enso-streamer `
+#   -v ${PWD}\data:/app/data:ro `
+#   -v ${PWD}\out:/app/out `
+#   aiberto/enso-backend:1.0 `
+#   --model /app/data/linear_lag.joblib `
+#   --sst_path /app/data/sst.mon.mean.trefadj.anom.1880to2018.nc `
+#   --enso_path /app/data/nino34.long.anom.data.txt `
+#   --start 2007-01-01 `
+#   --end 2017-12-31 `
+#   --lead 1 `
+#   --max_lag 15 `
+#   --interval 10 `
+#   --out_csv /app/out/live_predictions.csv

@@ -1,0 +1,4 @@
+Host raspberry
+  HostName 109.117.81.145
+  User pi
+  Port 22

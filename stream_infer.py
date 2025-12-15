@@ -2,38 +2,89 @@
 from __future__ import annotations
 
 import os
+import time
 from typing import Tuple
 
 import numpy as np
 import pandas as pd
 import streamlit as st
 import altair as alt
-import streamlit.components.v1 as components
+from streamlit_autorefresh import st_autorefresh  # ✅ autorefresh
 
 # 🔌 your helpers
 from enso_streaming.utils import load_enso_indices, clean_enso
 
+
 # -------------------
-# Page & auto-refresh
+# Page
 # -------------------
-st.set_page_config(
-    page_title="Live ENSO Forecast Dashboard",
-    layout="wide",
-)
+st.set_page_config(page_title="Live ENSO Forecast Dashboard", layout="wide")
 st.title("🌊 Live ENSO Forecast Dashboard")
 
-# 🔄 Automatic refresh every 3 seconds via a tiny JS snippet
-components.html(
-    """
-    <script>
-        setTimeout(function() {
-            window.parent.location.reload();
-        }, 10000);
-    </script>
-    """,
-    height=0,
-    width=0,
-)
+
+# -------------------
+# Session-state config (LOCK after Save)
+# -------------------
+DEFAULTS = {
+    "configured": False,
+    "pred_csv": "live_predictions.csv",
+    "enso_path": "nino34.long.anom.data.txt",
+    "diag_csv": "diagnostic.csv",
+    "refresh_ms": 10000,
+}
+
+for k, v in DEFAULTS.items():
+    if k not in st.session_state:
+        st.session_state[k] = v
+
+
+# -------------------
+# Sidebar (editable only until saved)
+# -------------------
+with st.sidebar:
+    st.header("⚙️ Settings")
+
+    if not st.session_state["configured"]:
+        st.text_input("Predictions CSV", key="pred_csv")
+        st.text_input("ENSO txt path", key="enso_path")
+        st.text_input("Diagnostics CSV (output)", key="diag_csv")
+        st.slider("Refresh every (ms)", 2000, 30000, step=1000, key="refresh_ms")
+
+        st.caption(f"The page auto-refreshes every **{st.session_state['refresh_ms']/1000:.1f} seconds**.")
+
+        c1, c2 = st.columns(2)
+        with c1:
+            if st.button("✅ Save settings"):
+                st.session_state["configured"] = True
+                st.rerun()
+        with c2:
+            if st.button("↩ Reset defaults"):
+                for k, v in DEFAULTS.items():
+                    st.session_state[k] = v
+                st.rerun()
+
+    else:
+        st.success("Settings locked ✅ (persist across refresh)")
+        st.write("**Pred CSV:**", st.session_state["pred_csv"])
+        st.write("**ENSO path:**", st.session_state["enso_path"])
+        st.write("**Diag CSV:**", st.session_state["diag_csv"])
+        st.write("**Refresh (ms):**", st.session_state["refresh_ms"])
+
+        c1, c2 = st.columns(2)
+        with c1:
+            if st.button("🔓 Unlock settings"):
+                st.session_state["configured"] = False
+                st.rerun()
+        with c2:
+            if st.button("↩ Reset defaults"):
+                for k, v in DEFAULTS.items():
+                    st.session_state[k] = v
+                st.rerun()
+
+
+# ✅ Streamlit-native autorefresh (reruns script, keeps session state)
+st_autorefresh(interval=int(st.session_state["refresh_ms"]), key="enso_autorefresh")
+
 
 # -------------------
 # Metrics
@@ -52,27 +103,13 @@ def build_diagnostics_from_live(
     actual_series: pd.Series,
     pred_series: pd.Series,
 ) -> pd.DataFrame:
-    """
-    Build diagnostics cumulatively from live CSV, using the SAME timestamps.
-
-    For each t in timestamps:
-      - actual(t), pred(t)
-      - cumulative MAE/RMSE over all rows up to t
-    Returns columns: t, actual, pred, mae_cum, rmse_cum, n_rows
-    """
     aligned = pd.concat(
-        [
-            actual_series.rename("actual"),
-            pred_series.rename("pred"),
-        ],
+        [actual_series.rename("actual"), pred_series.rename("pred")],
         axis=1,
     )
 
     diag_rows = []
     for t in aligned.index:
-        actual_t = aligned.loc[t, "actual"]
-        pred_t = aligned.loc[t, "pred"]
-
         sub = aligned.loc[:t].dropna()
         if not sub.empty:
             mae, rmse = mae_rmse(sub["actual"].values, sub["pred"].values)
@@ -83,8 +120,8 @@ def build_diagnostics_from_live(
         diag_rows.append(
             {
                 "t": t,
-                "actual": actual_t,
-                "pred": pred_t,
+                "actual": aligned.loc[t, "actual"],
+                "pred": aligned.loc[t, "pred"],
                 "mae_cum": mae,
                 "rmse_cum": rmse,
                 "n_rows": n_rows,
@@ -95,17 +132,6 @@ def build_diagnostics_from_live(
 
 
 # -------------------
-# Sidebar
-# -------------------
-with st.sidebar:
-    st.header("⚙️ Settings")
-    pred_csv = st.text_input("Predictions CSV", value="live_predictions.csv")
-    enso_path = st.text_input("ENSO txt path", value="nino34.long.anom.data.txt")
-    diag_csv = st.text_input("Diagnostics CSV (output)", value="diagnostic.csv")
-    st.caption("The page auto-refreshes every **3 seconds**.")
-
-
-# -------------------
 # Load ENSO via your utils
 # -------------------
 @st.cache_data(show_spinner=False)
@@ -113,6 +139,22 @@ def load_enso(path: str) -> pd.Series:
     raw = load_enso_indices(path)
     return clean_enso(raw)
 
+
+# optional: small retry to avoid read errors while file is being written
+def read_csv_retry(path: str, tries: int = 3, sleep_s: float = 0.15) -> pd.DataFrame:
+    last_err = None
+    for _ in range(tries):
+        try:
+            return pd.read_csv(path)
+        except Exception as e:
+            last_err = e
+            time.sleep(sleep_s)
+    raise last_err
+
+
+enso_path = st.session_state["enso_path"]
+pred_csv = st.session_state["pred_csv"]
+diag_csv = st.session_state["diag_csv"]
 
 try:
     enso_raw = load_enso(enso_path)
@@ -129,7 +171,7 @@ if not os.path.exists(pred_csv):
     st.stop()
 
 try:
-    dfp = pd.read_csv(pred_csv)
+    dfp = read_csv_retry(pred_csv)
 except Exception as e:
     st.warning(f"Could not read '{pred_csv}': {e}")
     st.stop()
@@ -151,18 +193,13 @@ if dfp.empty:
 
 # -------------------
 # Build series
-#   - actual(t): ENSO at CSV timestamps
-#   - pred(t): predictions at those timestamps
-#   - forecast(t+1): for plotting only
 # -------------------
 actual_series = enso_raw.reindex(dfp.index)
 pred_series = dfp["pred"].astype(float)
 forecast_series = pd.Series(pred_series.values, index=dfp.index + pd.DateOffset(months=1))
 
-# Diagnostics from live CSV using SAME timestamps
 diag_df = build_diagnostics_from_live(dfp.index, actual_series, pred_series)
 
-# Overall cumulative metrics = last row
 last_diag = diag_df.iloc[-1]
 t_last = last_diag["t"]
 actual_last = last_diag["actual"]
@@ -170,7 +207,7 @@ pred_last = last_diag["pred"]
 mae = last_diag["mae_cum"]
 rmse = last_diag["rmse_cum"]
 n_rows = int(last_diag["n_rows"])
-t_forecast_last = t_last + pd.DateOffset(months=1)
+
 
 # -------------------
 # Save diagnostics CSV (timestamp + metrics ONLY)
@@ -190,80 +227,52 @@ kpi_cols = st.columns(4)
 with kpi_cols[0]:
     st.metric("Last month (t)", pd.to_datetime(t_last).strftime("%Y-%m-%d"))
 with kpi_cols[1]:
-    st.metric(
-        "Actual ENSO @ t",
-        f"{actual_last:.3f}" if np.isfinite(actual_last) else "NaN",
-    )
+    st.metric("Actual ENSO @ t", f"{actual_last:.3f}" if np.isfinite(actual_last) else "NaN")
 with kpi_cols[2]:
     st.metric("Forecast @ t+1", f"{pred_last:.3f}")
 with kpi_cols[3]:
-    st.metric(
-        "MAE (cumulative)",
-        f"{mae:.3f}" if np.isfinite(mae) else "NaN",
-        help="Cumulative MAE over pred(t) vs actual(t).",
-    )
+    st.metric("MAE (cumulative)", f"{mae:.3f}" if np.isfinite(mae) else "NaN")
 
 kpi_cols2 = st.columns(2)
 with kpi_cols2[0]:
-    st.metric(
-        "RMSE (cumulative)",
-        f"{rmse:.3f}" if np.isfinite(rmse) else "NaN",
-        help="Cumulative RMSE over pred(t) vs actual(t).",
-    )
+    st.metric("RMSE (cumulative)", f"{rmse:.3f}" if np.isfinite(rmse) else "NaN")
 with kpi_cols2[1]:
     st.metric("n points used", f"{n_rows}")
-
 
 st.markdown("---")
 
 
 # -------------------
-# Main row: Forecast vs Actual + Diagnostics plot
+# Plots
 # -------------------
 col_main, col_diag = st.columns([2.2, 1.8], gap="large")
 
-# --- Main plot: forecast vs actual ---
 with col_main:
     st.subheader("Forecast vs Actual")
 
     df_actual = pd.DataFrame(
-        {
-            "timestamp": actual_series.index,
-            "value": actual_series.values,
-            "series": "Actual @ t",
-        }
+        {"timestamp": actual_series.index, "value": actual_series.values, "series": "Actual @ t"}
     ).dropna(subset=["value"])
 
     df_fore = pd.DataFrame(
-        {
-            "timestamp": forecast_series.index,
-            "value": forecast_series.values,
-            "series": "Forecast @ t+1",
-        }
+        {"timestamp": forecast_series.index, "value": forecast_series.values, "series": "Forecast @ t+1"}
     ).dropna(subset=["value"])
 
     if df_actual.empty and df_fore.empty:
         st.info("Nothing to plot yet (both series empty).")
     else:
         df_long = pd.concat([df_actual, df_fore], axis=0)
-
         base = alt.Chart(df_long).encode(
             x=alt.X("timestamp:T", title="Month"),
             y=alt.Y("value:Q", title="ENSO anomaly"),
             color=alt.Color("series:N", title=None),
             tooltip=["timestamp:T", "series:N", "value:Q"],
         )
-
-        line = base.mark_line()
-        pts = base.mark_point(size=40)
-
         st.altair_chart(
-            (line + pts).properties(height=420, title="Actual(t) vs Forecast(t+1)"),
-            width="stretch",
+            (base.mark_line() + base.mark_point(size=40)).properties(height=420),
+            use_container_width=True,
         )
 
-
-# --- Diagnostics plot (from in-memory diag_df) ---
 with col_diag:
     st.subheader("Diagnostics over time")
 
@@ -271,10 +280,8 @@ with col_diag:
         st.caption("No diagnostics available.")
     else:
         d_plot = diag_df.copy()
-        d_plot = d_plot.replace("", np.nan)
         d_plot["mae_cum"] = pd.to_numeric(d_plot["mae_cum"], errors="coerce")
         d_plot["rmse_cum"] = pd.to_numeric(d_plot["rmse_cum"], errors="coerce")
-
         d_plot = d_plot.dropna(subset=["mae_cum", "rmse_cum"])
 
         if d_plot.empty:
@@ -286,9 +293,7 @@ with col_diag:
                 var_name="metric",
                 value_name="value",
             )
-            m["metric"] = m["metric"].map(
-                {"mae_cum": "MAE (cum)", "rmse_cum": "RMSE (cum)"}
-            )
+            m["metric"] = m["metric"].map({"mae_cum": "MAE (cum)", "rmse_cum": "RMSE (cum)"})
 
             diag_chart = (
                 alt.Chart(m)
@@ -301,8 +306,7 @@ with col_diag:
                 )
                 .properties(height=220, title="Cumulative diagnostics (live CSV)")
             )
-
-            st.altair_chart(diag_chart, width="stretch")
+            st.altair_chart(diag_chart, use_container_width=True)
 
         st.caption("Last 6 diagnostic steps (internal view):")
         st.dataframe(
@@ -310,24 +314,17 @@ with col_diag:
             use_container_width=True,
         )
 
-
 st.markdown("---")
 
+
 # -------------------
-# Downloads (compact)
+# Downloads
 # -------------------
 st.subheader("Downloads")
 
 dcol1, dcol2 = st.columns(2)
 
-# 1) Predictions snapshot: ONLY timestamp + prediction
-df_pred_out = pd.DataFrame(
-    {
-        "timestamp": dfp.index,
-        "pred": pred_series.values,
-    }
-)
-
+df_pred_out = pd.DataFrame({"timestamp": dfp.index, "pred": pred_series.values})
 with dcol1:
     st.download_button(
         label="⬇️ Download predictions (timestamp + pred)",
@@ -337,7 +334,6 @@ with dcol1:
         key="download_predictions_viewer",
     )
 
-# 2) Diagnostics CSV: ONLY timestamp + metrics
 if os.path.exists(diag_csv) and os.path.getsize(diag_csv) > 0:
     try:
         diag_df_dl = pd.read_csv(diag_csv)

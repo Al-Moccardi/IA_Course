@@ -1,11 +1,12 @@
 # Applicazione Enso Forecasting
 
+- Attivazione Ambiente virtuale da terminale
 
-per lanciarlo eseguire questo comando:
+seguire le istruzioni dalle slides per creare l'ambiente virtuale e scaricare le librerie
 
+- Istruzioni per eseguire l'inferenza da terminale
 
-
-# python .\stream_infer.py `
+<!-- # python .\stream_infer.py `
 #   --model .\linear_lag.joblib `
 #   --sst_path .\sst.mon.mean.trefadj.anom.1880to2018.nc `
 #   --enso_path .\nino34.long.anom.data.txt `
@@ -15,4 +16,8 @@ per lanciarlo eseguire questo comando:
 #   --max_lag 15 `
 #   --interval 10 `
 #   --out_csv .\live_predictions.csv `
-#   --show_features
+#   --show_features -->
+
+- Istruzioni per avviare applicazione in Streamlit (eseguire prima applicazione precedente)
+
+<!-- streamlit run stream_infer.py -->

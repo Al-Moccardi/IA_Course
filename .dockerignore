@@ -1,0 +1,14 @@
+venv/
+__pycache__/
+*.pyc
+out/
+data/
+*.nc
+*.joblib
+.git/
+
+
+# docker build -t enso-backend -f Dockerfile .
+# docker build -t enso-ui -f Dockerfile.streamlit .
+
+# docker images

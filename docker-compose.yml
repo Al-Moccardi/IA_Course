@@ -1,0 +1,60 @@
+services:
+  streamer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: enso-streamer
+    restart: unless-stopped
+    volumes:
+      - ./data:/app/data:ro
+      - ./out:/app/out
+    command: [
+      "--model","/app/data/linear_lag.joblib",
+      "--sst_path","/app/data/sst.mon.mean.trefadj.anom.1880to2018.nc",
+      "--enso_path","/app/data/nino34.long.anom.data.txt",
+      "--interval","10",
+      "--out_csv","/app/out/live_predictions.csv"
+    ]
+
+  ui:
+    build:
+      context: .
+      dockerfile: Dockerfile.streamlit
+    container_name: enso-ui
+    restart: unless-stopped
+    depends_on:
+      - streamer
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./data:/app/data:ro
+      - ./out:/app/out
+    environment:
+      - PRED_CSV=/app/out/live_predictions.csv
+      - ENSO_PATH=/app/data/nino34.long.anom.data.txt
+      - DIAG_CSV=/app/out/diagnostic.csv
+
+
+
+# To build and run the containers, use the following commands:
+
+# docker compose down
+# docker compose build --no-cache
+# docker compose up -d
+# docker compose logs -f ui
+
+
+
+
+# To build a multiarchitecture image (e.g., for ARM and AMD64), you can use the following command:
+
+# docker login
+# docker run --privileged --rm tonistiigi/binfmt --install all
+# docker buildx create --name multiarch --use
+# docker buildx inspect --bootstrap
+
+
+# docker buildx build --platform linux/amd64,linux/arm64 -t aiberto/enso-backend:1.0 --push -f Dockerfile .
+
+
+# docker manifest inspect aiberto/enso-backend:1.0
