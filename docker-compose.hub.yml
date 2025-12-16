@@ -1,0 +1,42 @@
+version: "3.9"
+
+services:
+  streamer:
+    image: aiberto/enso-streamer:1.0
+    container_name: enso-streamer
+    restart: unless-stopped
+    volumes:
+      - ./data:/app/data:ro
+      - ./out:/app/out
+    entrypoint: ["python", "-m", "enso_streaming.main"]
+    command:
+      - --model
+      - /app/data/linear_lag.joblib
+      - --sst_path
+      - /app/data/sst.mon.mean.trefadj.anom.1880to2018.nc
+      - --enso_path
+      - /app/data/nino34.long.anom.data.txt
+      - --interval
+      - "10"
+      - --out_csv
+      - /app/out/live_predictions.csv
+
+  ui:
+    image: aiberto/enso-ui:1.0
+    container_name: enso-ui
+    restart: unless-stopped
+    depends_on:
+      - streamer
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./data:/app/data:ro
+      - ./out:/app/out
+    environment:
+      - PRED_CSV=/app/out/live_predictions.csv
+      - ENSO_PATH=/app/data/nino34.long.anom.data.txt
+      - DIAG_CSV=/app/out/diagnostic.csv
+
+
+# docker compose -f docker-compose.hub.yml up -d --build
+# docker compose -f docker-compose.hub.yml logs -f streamer

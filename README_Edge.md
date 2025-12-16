@@ -14,7 +14,7 @@ export INTERVAL="10"
 export SST_PATH="/home/pi/Desktop/IA_Course/data/sst.mon.mean.trefadj.anom.1880to2018.nc"
 export ENSO_PATH="/home/pi/Desktop/IA_Course/data/nino34.long.anom.data.txt"
 export MODEL_PATH="/home/pi/Desktop/IA_Course/data/linear_lag.joblib"
-# export OUT_CSV="/home/pi/Desktop/IA_Course/out/live_predictions.csv"
+export OUT_CSV="/home/pi/Desktop/IA_Course/out/live_predictions.csv"
 
 python -m uvicorn enso_streaming.api:app --host 127.0.0.1 --port 8000
 

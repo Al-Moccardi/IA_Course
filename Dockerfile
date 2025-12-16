@@ -46,6 +46,13 @@ CMD ["--model","/app/data/linear_lag.joblib", \
 
 
 
+# # confirm the container sees the mounted files
+# docker exec -it enso-streamer ls -lh /app/data
+# docker exec -it enso-streamer ls -lh /app/out
+# # check the CSV is being written
+# docker exec -it enso-streamer tail -n 5 /app/out/live_predictions.csv
+
+
 
 # health commands
 # docker ps
@@ -57,3 +64,19 @@ CMD ["--model","/app/data/linear_lag.joblib", \
 # docker inspect -f '{{.State.Status}}' enso-backend
 # docker inspect -f '{{.State.Health.Status}}' enso-backend
 # docker inspect -f '{{.RestartCount}}' enso-backend
+
+
+# Login (only if the repo is private)
+# docker login
+
+# 2) Pull the image
+
+# If you know the tag (example 1.0):
+
+# docker pull aiberto/enso-backend:1.0
+
+# docker run -d --restart unless-stopped `
+#   --name enso-backend `
+#   -v ${PWD}\data:/app/data:ro `
+#   -v ${PWD}\out:/app/out `
+#   aiberto/enso-backend:1.0

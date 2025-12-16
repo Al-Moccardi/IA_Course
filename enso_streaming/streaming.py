@@ -27,7 +27,7 @@ class StreamEngine:
         pipeline: DataPipeline,
         model: PredictionModel,
         logger: Optional[CsvLogger] = None,
-    ):
+):
         self.config = config
         self.pipeline = pipeline
         self.model = model

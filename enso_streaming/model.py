@@ -33,3 +33,6 @@ class PredictionModel:
         x = row.values.reshape(1, -1)
         y_pred = self._model.predict(x)[0]
         return float(np.ravel([y_pred])[0])
+
+
+# data\linear_lag.joblib

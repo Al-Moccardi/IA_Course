@@ -31,7 +31,7 @@ class DataPipeline:
                       columns: ['mean', 'std', 'ENSO_lag1', ..., 'ENSO_lagK']
             feature_names: ordered list of column names.
         """
-        cfg = self.config
+        cfg = self.config  #  = config = config.py = settato dall'utente
 
         # --- Load SST and aggregate ---
         ds = xr.open_dataset(cfg.sst_path)

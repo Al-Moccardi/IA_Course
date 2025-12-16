@@ -27,9 +27,9 @@ st.title("🌊 Live ENSO Forecast Dashboard")
 # -------------------
 DEFAULTS = {
     "configured": False,
-    "pred_csv": "live_predictions.csv",
-    "enso_path": "nino34.long.anom.data.txt",
-    "diag_csv": "diagnostic.csv",
+    "pred_csv": "./out/live_predictions.csv",
+    "enso_path": "./data/nino34.long.anom.data.txt",
+    "diag_csv": "./out/diagnostic.csv",
     "refresh_ms": 10000,
 }
 

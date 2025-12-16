@@ -1,3 +1,5 @@
+version: "3.9"
+
 services:
   streamer:
     build:
@@ -8,13 +10,19 @@ services:
     volumes:
       - ./data:/app/data:ro
       - ./out:/app/out
-    command: [
-      "--model","/app/data/linear_lag.joblib",
-      "--sst_path","/app/data/sst.mon.mean.trefadj.anom.1880to2018.nc",
-      "--enso_path","/app/data/nino34.long.anom.data.txt",
-      "--interval","10",
-      "--out_csv","/app/out/live_predictions.csv"
-    ]
+
+    entrypoint: ["python", "-m", "enso_streaming.main"]
+    command:
+      - --model
+      - /app/data/linear_lag.joblib
+      - --sst_path
+      - /app/data/sst.mon.mean.trefadj.anom.1880to2018.nc
+      - --enso_path
+      - /app/data/nino34.long.anom.data.txt
+      - --interval
+      - "10"
+      - --out_csv
+      - /app/out/live_predictions.csv
 
   ui:
     build:
@@ -36,25 +44,40 @@ services:
 
 
 
-# To build and run the containers, use the following commands:
 
 # docker compose down
 # docker compose build --no-cache
-# docker compose up -d
-# docker compose logs -f ui
+# docker compose up -d --build
+# docker compose ps
+# docker compose logs -f streamer
 
 
 
+# # confirm the container sees the mounted files
+# docker exec -it enso-streamer ls -lh /app/data
+# docker exec -it enso-streamer ls -lh /app/out
 
-# To build a multiarchitecture image (e.g., for ARM and AMD64), you can use the following command:
+# # check the CSV is being written
+# docker exec -it enso-streamer tail -n 5 /app/out/live_predictions.csv
+
+
+
+# docker push
 
 # docker login
-# docker run --privileged --rm tonistiigi/binfmt --install all
+
 # docker buildx create --name multiarch --use
 # docker buildx inspect --bootstrap
 
+# cd C:\Users\Alberto\Desktop\IA_Courses
 
-# docker buildx build --platform linux/amd64,linux/arm64 -t aiberto/enso-backend:1.0 --push -f Dockerfile .
+# docker buildx build --platform linux/amd64,linux/arm64 `
+#   -t aiberto/enso-streamer:1.0 `
+#   -f Dockerfile `
+#   --push .
 
 
-# docker manifest inspect aiberto/enso-backend:1.0
+# docker buildx build --platform linux/amd64,linux/arm64 `
+#   -t aiberto/enso-ui:1.0 `
+#   -f Dockerfile.streamlit `
+#   --push .

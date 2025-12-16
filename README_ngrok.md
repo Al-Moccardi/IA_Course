@@ -10,5 +10,3 @@ streamlit run stream_infer.py --server.port 8501 --server.address 127.0.0.1
 
 # 3) start ngrok tunnel (terminal 2)
 ngrok http 8501
-
-

@@ -16,6 +16,8 @@ ssh pi@109.117.81.145
 
 - git clone https://github.com/Al-Moccardi/IA_Course.git
 
+<!-- . venv/bin/activate -->
+
 
 <!-- 
 cd /home/pi/Desktop/IA_Course
